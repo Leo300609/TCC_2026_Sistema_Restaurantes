@@ -10,9 +10,6 @@
   <link rel="stylesheet" href="../css/publico/login.css" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 
-  <style>
-    
-  </style>
 </head>
 
 <body>
@@ -47,8 +44,10 @@
         <h2>Bem-vindo de volta</h2>
         <small>Acesse o sistema para continuar</small>
 
-        <input type="email" placeholder="E-mail" id="email" name="email" required />
-        <input type="password" placeholder="Senha" id="senha" name="senha" required />
+        <div id="alerta" class="alerta" role="alert" hidden></div>
+
+        <input type="email" placeholder="E-mail" id="email" name="email" autocomplete="username" maxlength="255" required />
+        <input type="password" placeholder="Senha" id="senha" name="senha" autocomplete="current-password" maxlength="72" required />
 
         <button type="submit">
           <i class="fa-solid fa-right-to-bracket"></i> Entrar no sistema
@@ -70,10 +69,34 @@
   </a>
 
   <script>
-    // Alerta simples caso volte com erro na URL
-    const urlParams = new URLSearchParams(window.location.search);
-    if (urlParams.get('erro') === '1') {
-      alert('E-mail ou senha inválidos!');
+    // Mostra o retorno do servidor (erro de login ou cadastro concluído) dentro do formulário
+    const params = new URLSearchParams(window.location.search);
+    const alerta = document.getElementById('alerta');
+    const mensagens = {
+      credenciais: 'E-mail ou senha inválidos.',
+      inativo: 'Sua conta está inativa. Fale com o administrador do restaurante.',
+      servidor: 'Não foi possível conectar ao servidor. Tente novamente em instantes.',
+    };
+
+    function mostrar(texto, tipo) {
+      alerta.textContent = texto;
+      alerta.className = 'alerta ' + tipo;
+      alerta.hidden = false;
+    }
+
+    const erro = params.get('erro');
+    if (erro === 'bloqueado') {
+      const espera = Math.max(1, Math.ceil((parseInt(params.get('espera'), 10) || 120) / 60));
+      mostrar('Muitas tentativas incorretas. Aguarde ' + espera + ' minuto(s) e tente novamente.', 'erro');
+    } else if (mensagens[erro]) {
+      mostrar(mensagens[erro], 'erro');
+    } else if (params.get('cadastro') === 'ok') {
+      mostrar('Cadastro concluído! Entre com seu e-mail e senha.', 'sucesso');
+      try { sessionStorage.removeItem('cadastro_rascunho'); } catch (e) {}
+    }
+
+    if (erro || params.get('cadastro')) {
+      history.replaceState(null, '', window.location.pathname);
     }
   </script>
 </body>

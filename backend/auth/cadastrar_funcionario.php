@@ -1,78 +1,97 @@
 <?php
-session_start();
+declare(strict_types=1);
 
-if (!isset($pdo)) {
-    $host = '127.0.0.1';
-    $port = '3307';
-    $db   = 'tcc';
-    $user = 'root';
-    $pass = '';
+require __DIR__ . '/_comum.php';
 
-    try {
-        $pdo = new PDO("mysql:host=$host;port=$port;dbname=$db;charset=utf8mb4", $user, $pass, [
-            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC
-        ]);
-    } catch (PDOException $e) {
-        die("Erro na conexão com o banco de dados: " . $e->getMessage());
-    }
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+    auth_voltar('cadastro.html');
 }
 
-$codigo_equipe   = strtoupper(trim($_POST['codigo_equipe'] ?? ''));
-$nome            = trim($_POST['nome'] ?? '');
-$email           = trim($_POST['email'] ?? '');
-$senha           = $_POST['senha'] ?? '';
-$confirmar_senha = $_POST['confirmar_senha'] ?? '';
+$codigo   = strtoupper(auth_post('codigo_equipe'));
+$nome     = preg_replace('/\s+/', ' ', auth_post('nome')) ?? '';
+$email    = mb_strtolower(auth_post('email'));
+$senha    = is_string($_POST['senha'] ?? null) ? $_POST['senha'] : '';
+$confirma = is_string($_POST['confirmar_senha'] ?? null) ? $_POST['confirmar_senha'] : '';
 
-if (empty($codigo_equipe) || empty($nome) || empty($email) || empty($senha)) {
-    die("Erro: Por favor, preencha todos os campos do formulário.");
+$erro = fn(string $codigoErro) => auth_voltar('cadastro.html', ['erro' => $codigoErro]);
+
+// ---------- validações ----------
+if ($codigo === '' || $nome === '' || $email === '' || $senha === '') {
+    $erro('campos');
 }
-
-if ($senha !== $confirmar_senha) {
-    die("Erro: A senha e a confirmação de senha não coincidem.");
+if (!preg_match('/^XTEC-[A-Z0-9]{5,10}$/', $codigo)) {
+    $erro('codigo');
 }
-
-// 1. Busca o convite pendente
-$stmt = $pdo->prepare("SELECT * FROM convites_equipe WHERE codigo = :codigo AND status = 'pendente'");
-$stmt->execute([':codigo' => $codigo_equipe]);
-$convite = $stmt->fetch(PDO::FETCH_ASSOC);
-
-if (!$convite) {
-    die("Erro: Código de equipe inválido, expirado ou já utilizado.");
+if (mb_strlen($nome) < 3 || mb_strlen($nome) > 100) {
+    $erro('nome');
 }
-
-// 2. Hash da senha para segurança
-$senha_hash = password_hash($senha, PASSWORD_BCRYPT);
+if (!filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 255) {
+    $erro('email');
+}
+if (strlen($senha) < 8 || strlen($senha) > 72 || !preg_match('/[A-Za-z]/', $senha) || !preg_match('/\d/', $senha)) {
+    $erro('senha_fraca');
+}
+if (!hash_equals($senha, $confirma)) {
+    $erro('senha_diferente');
+}
 
 try {
-    $pdo->beginTransaction();
+    $con = auth_bd();
+    $con->begin_transaction();
 
-    // 3. Cadastra o novo usuário utilizando a estrutura de colunas existente
-    $sql_user = "INSERT INTO usuarios (nome, email, senha, nivel, ativo) 
-                 VALUES (:nome, :email, :senha, :nivel, 'ATIVO')";
-    
-    $stmt_user = $pdo->prepare($sql_user);
-    $stmt_user->execute([
-        ':nome'  => $nome,
-        ':email' => $email,
-        ':senha' => $senha_hash,
-        ':nivel' => $convite['nivel_acesso'] ?? 'FUNCIONARIO'
-    ]);
+    // Trava o convite para que o mesmo código não seja usado duas vezes ao mesmo tempo
+    $stmt = $con->prepare(
+        "SELECT id, cargo, nivel_acesso FROM convites_equipe
+          WHERE codigo = ? AND status = 'pendente'
+            AND data_criacao >= NOW() - INTERVAL " . CONVITE_VALIDADE_DIAS . " DAY
+          LIMIT 1 FOR UPDATE"
+    );
+    $stmt->bind_param('s', $codigo);
+    $stmt->execute();
+    $convite = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
 
-    // 4. Marca o convite como utilizado
-    $stmt_update = $pdo->prepare("UPDATE convites_equipe SET status = 'usado' WHERE id = :id");
-    $stmt_update->execute([':id' => $convite['id']]);
-
-    $pdo->commit();
-
-    echo "<script>
-            alert('Cadastro de funcionário realizado com sucesso!');
-            window.location.href = '../../frontend/html/login.html';
-          </script>";
-} catch (PDOException $e) {
-    if ($pdo->inTransaction()) {
-        $pdo->rollBack();
+    if (!$convite) {
+        $con->rollback();
+        $erro('codigo');
     }
-    die("Erro ao cadastrar funcionário no banco: " . $e->getMessage());
+
+    $stmt = $con->prepare('SELECT 1 FROM USUARIOS WHERE LOWER(EMAIL) = ? LIMIT 1');
+    $stmt->bind_param('s', $email);
+    $stmt->execute();
+    $existe = $stmt->get_result()->fetch_row();
+    $stmt->close();
+
+    if ($existe) {
+        $con->rollback();
+        $erro('email_existe');
+    }
+
+    $cargo = in_array($convite['cargo'], CARGOS_CONVITE, true) ? $convite['cargo'] : 'FUNCIONARIO';
+    $nivel = nivel_do_convite((int) $convite['nivel_acesso']);
+    $hash  = password_hash($senha, PASSWORD_DEFAULT);
+
+    $stmt = $con->prepare("INSERT INTO USUARIOS (NOME, EMAIL, SENHA, NIVEL, CARGO, ATIVO) VALUES (?, ?, ?, ?, ?, 'ATIVO')");
+    $stmt->bind_param('sssss', $nome, $email, $hash, $nivel, $cargo);
+    $stmt->execute();
+    $stmt->close();
+
+    $idConvite = (int) $convite['id'];
+    $stmt = $con->prepare("UPDATE convites_equipe SET status = 'usado' WHERE id = ?");
+    $stmt->bind_param('i', $idConvite);
+    $stmt->execute();
+    $stmt->close();
+
+    $con->commit();
+} catch (Throwable $e) {
+    if (isset($con)) {
+        try {
+            $con->rollback();
+        } catch (Throwable) {
+        }
+    }
+    error_log('[tcc][cadastro] ' . $e->getMessage());
+    $erro('servidor');
 }
-?>
+
+auth_voltar('login.html', ['cadastro' => 'ok']);

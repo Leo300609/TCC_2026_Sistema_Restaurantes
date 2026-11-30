@@ -43,24 +43,27 @@
         <h2>Criar Conta</h2>
         <small>Preencha os dados abaixo para se cadastrar</small>
 
-        <div class="grupo-input">
-          <input type="text" placeholder="Código da Empresa (ex: XTEC-88F2A)" id="codigo_equipe" name="codigo_equipe"
-            style="text-transform: uppercase; font-weight: 700; border-color: #AB6550; background-color: #fff6f0;"
-            required />
-        </div>
+        <div id="alerta" class="alerta" role="alert" hidden></div>
 
-        <div class="grupo-input">
-          <input type="text" placeholder="Nome completo" id="nome" name="nome" required />
-        </div>
+        <label class="rotulo-codigo" for="codigo_equipe">
+          <i class="fa-solid fa-key"></i> Código de acesso
+        </label>
+        <input type="text" class="input-codigo" placeholder="XTEC-XXXXXX" id="codigo_equipe" name="codigo_equipe"
+          autocomplete="off" spellcheck="false" maxlength="15" pattern="[Xx][Tt][Ee][Cc]-[A-Za-z0-9]{5,10}"
+          title="Use o código recebido do gestor, no formato XTEC-XXXXXX" required />
 
-        <div class="grupo-input">
-          <input type="email" placeholder="E-mail" id="email" name="email" required />
-        </div>
+        <input type="text" placeholder="Nome completo" id="nome" name="nome" autocomplete="name"
+          minlength="3" maxlength="100" required />
+
+        <input type="email" placeholder="E-mail" id="email" name="email" autocomplete="email" maxlength="255" required />
 
         <div class="dupla-input">
-          <input type="password" placeholder="Senha" id="senha" name="senha" required />
-          <input type="password" placeholder="Confirmar senha" id="confirmar_senha" name="confirmar_senha" required />
+          <input type="password" placeholder="Senha" id="senha" name="senha" autocomplete="new-password"
+            minlength="8" maxlength="72" required />
+          <input type="password" placeholder="Confirmar senha" id="confirmar_senha" name="confirmar_senha"
+            autocomplete="new-password" minlength="8" maxlength="72" required />
         </div>
+        <p class="dica-senha">Mínimo de 8 caracteres, com letras e números.</p>
 
         <button type="submit">
           <i class="fa-solid fa-user-plus"></i> Finalizar Cadastro
@@ -82,23 +85,63 @@
   </a>
 
   <script>
-    const cpfInput = document.getElementById('cpf');
-    cpfInput?.addEventListener('input', (e) => {
-      let value = e.target.value.replace(/\D/g, '');
-      if (value.length > 11) value = value.slice(0, 11);
-      value = value.replace(/(\d{3})(\d)/, '$1.$2');
-      value = value.replace(/(\d{3})(\d)/, '$1.$2');
-      value = value.replace(/(\d{3})(\d{1,2})$/, '$1-$2');
-      e.target.value = value;
+    const form = document.querySelector('.meu-forms');
+    const alerta = document.getElementById('alerta');
+    const codigo = document.getElementById('codigo_equipe');
+    const senha = document.getElementById('senha');
+    const confirmar = document.getElementById('confirmar_senha');
+
+    const mensagens = {
+      campos: 'Preencha todos os campos do formulário.',
+      codigo: 'Código de acesso inválido, expirado ou já utilizado. Peça um novo ao seu gestor.',
+      nome: 'Informe seu nome completo (mínimo de 3 letras).',
+      email: 'Informe um e-mail válido.',
+      email_existe: 'Já existe uma conta com este e-mail. Faça login.',
+      senha_fraca: 'A senha precisa ter no mínimo 8 caracteres, com letras e números.',
+      senha_diferente: 'A senha e a confirmação não coincidem.',
+      servidor: 'Não foi possível concluir o cadastro agora. Tente novamente.',
+    };
+
+    function mostrar(texto) {
+      alerta.textContent = texto;
+      alerta.className = 'alerta erro';
+      alerta.hidden = false;
+    }
+
+    // Retorno do servidor: mostra o erro e devolve o que já tinha sido digitado (exceto senhas)
+    const params = new URLSearchParams(window.location.search);
+    const erro = params.get('erro');
+    if (erro) {
+      mostrar(mensagens[erro] || mensagens.servidor);
+      try {
+        const salvo = JSON.parse(sessionStorage.getItem('cadastro_rascunho') || '{}');
+        ['codigo_equipe', 'nome', 'email'].forEach(id => {
+          if (salvo[id]) document.getElementById(id).value = salvo[id];
+        });
+      } catch (e) {}
+      history.replaceState(null, '', window.location.pathname);
+    }
+
+    codigo.addEventListener('input', () => {
+      codigo.value = codigo.value.toUpperCase().replace(/\s+/g, '');
     });
 
-    const telInput = document.getElementById('telefone');
-    telInput?.addEventListener('input', (e) => {
-      let value = e.target.value.replace(/\D/g, '');
-      if (value.length > 11) value = value.slice(0, 11);
-      value = value.replace(/^(\d{2})(\d)/g, '($1) $2');
-      value = value.replace(/(\d{5})(\d)/, '$1-$2');
-      e.target.value = value;
+    function validarSenhas() {
+      const forte = /[A-Za-z]/.test(senha.value) && /\d/.test(senha.value);
+      senha.setCustomValidity(senha.value && !forte ? 'Use letras e números na senha.' : '');
+      confirmar.setCustomValidity(confirmar.value && confirmar.value !== senha.value ? 'As senhas não coincidem.' : '');
+    }
+    senha.addEventListener('input', validarSenhas);
+    confirmar.addEventListener('input', validarSenhas);
+
+    form.addEventListener('submit', () => {
+      try {
+        sessionStorage.setItem('cadastro_rascunho', JSON.stringify({
+          codigo_equipe: codigo.value,
+          nome: document.getElementById('nome').value,
+          email: document.getElementById('email').value,
+        }));
+      } catch (e) {}
     });
   </script>
 </body>
