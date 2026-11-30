@@ -156,6 +156,7 @@ require __DIR__ . '/_partials/auth.php';
           </div>
         <?php endif; ?>
 
+        <?php if ($verFinanceiro): // só administrador ou gerente convida ?>
         <section class="painel-card gestao-equipe" id="convidar">
           <div class="painel-header">
             <h2><i class="fa-solid fa-user-plus" aria-hidden="true"></i> Convidar novo funcionário</h2>
@@ -168,7 +169,9 @@ require __DIR__ . '/_partials/auth.php';
                 <option value="Atendente / Caixa">Atendente / Caixa</option>
                 <option value="Cozinheiro">Cozinheiro</option>
                 <option value="Entregador">Entregador</option>
-                <option value="Gerente">Gerente</option>
+                <?php if ($nivel === 'ADMIN'): ?>
+                  <option value="Gerente">Gerente</option>
+                <?php endif; ?>
               </select>
             </div>
 
@@ -177,7 +180,9 @@ require __DIR__ . '/_partials/auth.php';
               <select id="nivel-acesso" class="input-dash">
                 <option value="1">Nível 1 (Apenas Pedidos)</option>
                 <option value="2">Nível 2 (Caixa e Cozinha)</option>
-                <option value="3">Nível 3 (Acesso Total / Gerencial)</option>
+                <?php if ($nivel === 'ADMIN'): ?>
+                  <option value="3">Nível 3 (Acesso Total / Gerencial)</option>
+                <?php endif; ?>
               </select>
             </div>
 
@@ -192,9 +197,10 @@ require __DIR__ . '/_partials/auth.php';
               <strong id="codigo-gerado">XTEC-00000</strong>
               <button type="button" onclick="copiarCodigo()" title="Copiar código" aria-label="Copiar código"><i class="fa-regular fa-copy" aria-hidden="true"></i></button>
             </div>
-            <small>Forneça este código ao funcionário para que ele se registre na tela de cadastro.</small>
+            <small id="validade-codigo">Forneça este código ao funcionário para que ele se registre na tela de cadastro.</small>
           </div>
         </section>
+        <?php endif; ?>
 
       </div>
     </main>
@@ -208,6 +214,7 @@ require __DIR__ . '/_partials/auth.php';
       const formData = new FormData();
       formData.append('funcao', funcao);
       formData.append('nivel_acesso', nivel);
+      formData.append('csrf_token', document.querySelector('meta[name="csrf-token"]').content);
 
       fetch('../../backend/auth/gerar_codigo_processa.php', { // Corrigido nome do arquivo conforme seu original
           method: 'POST',
@@ -225,6 +232,8 @@ require __DIR__ . '/_partials/auth.php';
           if (data.sucesso) {
             document.getElementById('codigo-gerado').innerText = data.codigo;
             document.getElementById('resultado-codigo').classList.remove('hidden');
+            document.getElementById('validade-codigo').innerText =
+              'Forneça este código ao funcionário para que ele se registre na tela de cadastro. Válido por ' + data.validade + ' dias e para um único uso.';
           } else {
             alert('Erro do Sistema: ' + data.mensagem);
           }

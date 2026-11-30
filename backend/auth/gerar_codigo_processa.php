@@ -1,62 +1,88 @@
 <?php
-session_start();
+declare(strict_types=1);
+
+require __DIR__ . '/_comum.php';
+
 header('Content-Type: application/json; charset=utf-8');
+ini_set('display_errors', '0');
 
-$host = '127.0.0.1';
-$port = '3307'; // Porta MariaDB do WampServer
-$db   = 'tcc';
-$user = 'root';
-$pass = '';
-
-try {
-    $pdo = new PDO("mysql:host=$host;port=$port;dbname=$db;charset=utf8mb4", $user, $pass, [
-        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC
-    ]);
-} catch (PDOException $e) {
-    echo json_encode([
-        'sucesso' => false, 
-        'mensagem' => 'Erro ao conectar ao banco de dados: ' . $e->getMessage()
-    ]);
+function responder(int $status, array $dados): never
+{
+    http_response_code($status);
+    echo json_encode($dados, JSON_UNESCAPED_UNICODE);
     exit;
 }
 
-$id_empresa = $_SESSION['id_empresa'] ?? 1;
-$funcao = $_POST['funcao'] ?? '';
-$nivel_acesso = $_POST['nivel_acesso'] ?? 1;
-
-if (empty($funcao) || empty($nivel_acesso)) {
-    echo json_encode([
-        'sucesso' => false, 
-        'mensagem' => 'Por favor, selecione a função e o nível de acesso.'
-    ]);
-    exit;
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+    responder(405, ['sucesso' => false, 'mensagem' => 'Método não permitido.']);
 }
 
-// Gera o código randômico (ex: XTEC-A1B2C)
-$hashRandom = strtoupper(substr(md5(uniqid(rand(), true)), 0, 5));
-$codigoFinal = "XTEC-" . $hashRandom;
+// Só quem está logado pode gerar convites
+if (!isset($_SESSION['usuario_id'])) {
+    responder(401, ['sucesso' => false, 'mensagem' => 'Sua sessão expirou. Faça login novamente.']);
+}
+
+$token = $_POST['csrf_token'] ?? '';
+if (!is_string($token) || empty($_SESSION['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $token)) {
+    responder(403, ['sucesso' => false, 'mensagem' => 'Sessão inválida. Recarregue a página e tente novamente.']);
+}
+
+// Só administrador ou gerente convida funcionários
+$nivelUsuario = $_SESSION['usuario_nivel'] ?? 'FUNCIONARIO';
+$cargoUsuario = $_SESSION['usuario_cargo'] ?? 'FUNCIONARIO';
+$souAdmin = $nivelUsuario === 'ADMIN';
+if (!$souAdmin && $cargoUsuario !== 'Gerente') {
+    responder(403, ['sucesso' => false, 'mensagem' => 'Apenas administradores e gerentes podem convidar funcionários.']);
+}
+
+$cargo = auth_post('funcao');
+$nivelAcesso = (int) auth_post('nivel_acesso');
+
+if (!in_array($cargo, CARGOS_CONVITE, true)) {
+    responder(422, ['sucesso' => false, 'mensagem' => 'Selecione uma função válida.']);
+}
+if ($nivelAcesso < 1 || $nivelAcesso > 3) {
+    responder(422, ['sucesso' => false, 'mensagem' => 'Selecione um nível de acesso válido.']);
+}
+// Gerente não pode criar outro gerente nem um acesso total (evita escalar privilégios)
+if (!$souAdmin && ($cargo === 'Gerente' || $nivelAcesso === 3)) {
+    responder(403, ['sucesso' => false, 'mensagem' => 'Somente o administrador pode convidar gerentes ou dar acesso total.']);
+}
+
+$idEmpresa = (int) ($_SESSION['id_empresa'] ?? 1);
+$criadoPor = (int) $_SESSION['usuario_id'];
+
+// Alfabeto sem caracteres ambíguos (0/O, 1/I/L)
+$alfabeto = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
 try {
-    $sql = "INSERT INTO convites_equipe (id_empresa, codigo, cargo, nivel_acesso, status) 
-            VALUES (:id_empresa, :codigo, :cargo, :nivel_acesso, 'pendente')";
-    
-    $stmt = $pdo->prepare($sql);
-    $stmt->execute([
-        ':id_empresa'  => $id_empresa,
-        ':codigo'       => $codigoFinal,
-        ':cargo'        => $funcao,
-        ':nivel_acesso' => $nivel_acesso
-    ]);
+    $con = auth_bd();
+    $stmt = $con->prepare(
+        "INSERT INTO convites_equipe (id_empresa, codigo, cargo, nivel_acesso, status) VALUES (?, ?, ?, ?, 'pendente')"
+    );
 
-    echo json_encode([
-        'sucesso' => true, 
-        'codigo'  => $codigoFinal
-    ]);
-} catch (PDOException $e) {
-    echo json_encode([
-        'sucesso' => false, 
-        'mensagem' => 'Erro ao salvar convite no banco: ' . $e->getMessage()
-    ]);
+    for ($tentativa = 0; $tentativa < 5; $tentativa++) {
+        $codigo = 'XTEC-';
+        for ($i = 0; $i < 6; $i++) {
+            $codigo .= $alfabeto[random_int(0, strlen($alfabeto) - 1)];
+        }
+        try {
+            $stmt->bind_param('issi', $idEmpresa, $codigo, $cargo, $nivelAcesso);
+            $stmt->execute();
+            $stmt->close();
+            responder(200, [
+                'sucesso'  => true,
+                'codigo'   => $codigo,
+                'validade' => CONVITE_VALIDADE_DIAS,
+            ]);
+        } catch (mysqli_sql_exception $e) {
+            if ($e->getCode() !== 1062) { // 1062 = código duplicado: tenta outro
+                throw $e;
+            }
+        }
+    }
+    throw new RuntimeException('Não foi possível gerar um código único.');
+} catch (Throwable $e) {
+    error_log('[tcc][convite] usuario ' . $criadoPor . ': ' . $e->getMessage());
+    responder(500, ['sucesso' => false, 'mensagem' => 'Não foi possível gerar o código agora. Tente novamente.']);
 }
-?>
