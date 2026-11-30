@@ -2,7 +2,7 @@
 /**
  * Menu lateral do painel (vira gaveta com botão "hambúrguer" em telas pequenas).
  * Antes de incluir, a página define $paginaAtual (ex.: 'clientes').
- * Usa as variáveis de auth.php: $verFinanceiro, $verEstoque, $nomeUsuario, $cargo.
+ * Usa as variáveis de auth.php ($verFinanceiro, $verEstoque, $verCardapio, $verClientes, $verEmpresa...).
  */
 $paginaAtual = $paginaAtual ?? '';
 
@@ -11,9 +11,9 @@ $itensMenu = [
   ['fluxo_de_caixa', 'fluxo_de_caixa.php', 'fa-wallet',         'Fluxo de Caixa', $verFinanceiro],
   ['estoque',        'estoque.php',        'fa-boxes-stacked',  'Estoque',        $verEstoque],
   ['pedidos',        'pedidos.php',        'fa-receipt',        'Pedidos',        true],
-  ['cardapios',      'cardapios.php',      'fa-utensils',       'Cardápio',       true],
-  ['clientes',       'clientes.php',       'fa-users',          'Clientes',       true],
-  ['empresa',        'empresa.php',        'fa-city',           'Empresa',        true],
+  ['cardapios',      'cardapios.php',      'fa-utensils',       'Cardápio',       $verCardapio],
+  ['clientes',       'clientes.php',       'fa-users',          'Clientes',       $verClientes],
+  ['empresa',        'empresa.php',        'fa-city',           'Empresa',        $verEmpresa],
   ['configs',        'configs.php',        'fa-gear',           'Configurações',  true],
 ];
 ?>
@@ -51,7 +51,7 @@ $itensMenu = [
       <span class="usuario-avatar" aria-hidden="true"><i class="fa-solid fa-user"></i></span>
       <span class="usuario-dados">
         <strong><?= $nomeUsuario ?></strong>
-        <small><?= htmlspecialchars($cargo) ?></small>
+        <small><?= htmlspecialchars($cargo === 'FUNCIONARIO' ? ($nivel === 'ADMIN' ? 'Administrador' : 'Funcionário') : $cargo) ?> · Nível <?= (int) $nivelAcesso ?></small>
       </span>
     </div>
     <a href="../../backend/auth/logout.php" class="btn-sair">

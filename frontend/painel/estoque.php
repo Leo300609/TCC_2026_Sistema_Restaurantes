@@ -4,10 +4,7 @@ require_once __DIR__ . '/../../backend/lib/bd.php';
 require_once __DIR__ . '/../../backend/lib/web.php';
 require_once __DIR__ . '/../../backend/modulos/categorias.php';
 
-if (!$verEstoque) {
-    header('Location: dashboard.php');
-    exit;
-}
+exigir_permissao($verEstoque);
 $ehGerente = $verFinanceiro;
 
 // ---------- ações (POST) ----------

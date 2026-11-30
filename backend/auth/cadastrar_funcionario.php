@@ -68,11 +68,13 @@ try {
     }
 
     $cargo = in_array($convite['cargo'], CARGOS_CONVITE, true) ? $convite['cargo'] : 'FUNCIONARIO';
-    $nivel = nivel_do_convite((int) $convite['nivel_acesso']);
+    $nivelAcesso = max(1, min(3, (int) $convite['nivel_acesso']));
+    $nivel = nivel_do_convite($nivelAcesso);
     $hash  = password_hash($senha, PASSWORD_DEFAULT);
 
-    $stmt = $con->prepare("INSERT INTO USUARIOS (NOME, EMAIL, SENHA, NIVEL, CARGO, ATIVO) VALUES (?, ?, ?, ?, ?, 'ATIVO')");
-    $stmt->bind_param('sssss', $nome, $email, $hash, $nivel, $cargo);
+    // NIVEL_ACESSO vem do database/migracao_crud.sql; sem ela o cadastro não pode guardar o nível
+    $stmt = $con->prepare("INSERT INTO USUARIOS (NOME, EMAIL, SENHA, NIVEL, CARGO, NIVEL_ACESSO, ATIVO) VALUES (?, ?, ?, ?, ?, ?, 'ATIVO')");
+    $stmt->bind_param('sssssi', $nome, $email, $hash, $nivel, $cargo, $nivelAcesso);
     $stmt->execute();
     $stmt->close();
 

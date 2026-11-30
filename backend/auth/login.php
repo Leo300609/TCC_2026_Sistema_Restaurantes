@@ -35,7 +35,7 @@ if ($email === '' || $senha === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)
 
 try {
     $con = auth_bd();
-    $stmt = $con->prepare('SELECT ID, NOME, SENHA, NIVEL, CARGO, ATIVO FROM USUARIOS WHERE LOWER(EMAIL) = ? LIMIT 1');
+    $stmt = $con->prepare('SELECT * FROM USUARIOS WHERE LOWER(EMAIL) = ? LIMIT 1');
     $stmt->bind_param('s', $email);
     $stmt->execute();
     $usuario = $stmt->get_result()->fetch_assoc();
@@ -93,6 +93,7 @@ $_SESSION['usuario_id'] = $id;
 $_SESSION['usuario_nome'] = $usuario['NOME'];
 $_SESSION['usuario_nivel'] = $usuario['NIVEL'];
 $_SESSION['usuario_cargo'] = $usuario['CARGO'] ?: 'FUNCIONARIO';
+$_SESSION['usuario_nivel_acesso'] = nivel_acesso_do_registro($usuario);
 $_SESSION['id_empresa'] = 1;
 $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 

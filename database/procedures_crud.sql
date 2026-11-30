@@ -1426,6 +1426,7 @@ DROP PROCEDURE IF EXISTS sp_equipe_listar//
 CREATE PROCEDURE sp_equipe_listar()
 BEGIN
     SELECT ID AS id, NOME AS nome, EMAIL AS email, NIVEL AS nivel, COALESCE(CARGO, 'FUNCIONARIO') AS cargo,
+           IF(NIVEL = 'ADMIN', 3, NIVEL_ACESSO) AS nivel_acesso,
            ATIVO AS ativo, DATE_FORMAT(ULTIMO_LOGIN, '%d/%m %H:%i') AS ultimo_login,
            COALESCE(ULTIMO_LOGIN >= NOW() - INTERVAL 15 MINUTE, 0) AS online
     FROM USUARIOS
@@ -1435,26 +1436,33 @@ END//
 DROP PROCEDURE IF EXISTS sp_equipe_obter//
 CREATE PROCEDURE sp_equipe_obter(IN p_id INT)
 BEGIN
-    SELECT ID AS id, NOME AS nome, EMAIL AS email, NIVEL AS nivel, COALESCE(CARGO, 'FUNCIONARIO') AS cargo, ATIVO AS ativo
+    SELECT ID AS id, NOME AS nome, EMAIL AS email, NIVEL AS nivel, COALESCE(CARGO, 'FUNCIONARIO') AS cargo,
+           IF(NIVEL = 'ADMIN', 3, NIVEL_ACESSO) AS nivel_acesso, ATIVO AS ativo
     FROM USUARIOS
     WHERE ID = p_id;
 END//
 
 -- p_ator_admin = 1 quando quem edita é administrador.
+-- p_nivel_acesso: 1 = apenas pedidos, 2 = operacional (conforme o cargo), 3 = acesso total (vira ADMIN).
 DROP PROCEDURE IF EXISTS sp_equipe_atualizar//
 CREATE PROCEDURE sp_equipe_atualizar(
     IN p_id INT,
     IN p_nome VARCHAR(255),
     IN p_cargo VARCHAR(50),
-    IN p_nivel VARCHAR(12),
+    IN p_nivel_acesso TINYINT,
     IN p_ativo VARCHAR(10),
     IN p_ator_id INT,
     IN p_ator_admin TINYINT
 )
 BEGIN
     DECLARE v_nivel_atual VARCHAR(12) DEFAULT NULL;
+    DECLARE v_acesso_atual TINYINT DEFAULT NULL;
+    DECLARE v_cargo_atual VARCHAR(50) DEFAULT NULL;
+    DECLARE v_nivel VARCHAR(12);
 
-    SELECT NIVEL INTO v_nivel_atual FROM USUARIOS WHERE ID = p_id;
+    SELECT NIVEL, IF(NIVEL = 'ADMIN', 3, NIVEL_ACESSO), COALESCE(CARGO, 'FUNCIONARIO')
+      INTO v_nivel_atual, v_acesso_atual, v_cargo_atual
+      FROM USUARIOS WHERE ID = p_id;
 
     IF v_nivel_atual IS NULL THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Funcionário não encontrado.';
@@ -1471,14 +1479,20 @@ BEGIN
     IF p_cargo NOT IN ('Atendente / Caixa', 'Cozinheiro', 'Entregador', 'Gerente', 'FUNCIONARIO') THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Cargo inválido.';
     END IF;
-    IF p_ativo NOT IN ('ATIVO', 'INATIVO') OR p_nivel NOT IN ('ADMIN', 'FUNCIONARIO') THEN
+    IF p_ativo NOT IN ('ATIVO', 'INATIVO') OR p_nivel_acesso NOT IN (1, 2, 3) THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Situação ou nível inválido.';
     END IF;
-    IF p_nivel <> v_nivel_atual AND p_ator_admin <> 1 THEN
+    IF p_nivel_acesso <> v_acesso_atual AND p_ator_admin <> 1 THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Somente administradores podem mudar o nível de acesso.';
     END IF;
+    IF p_cargo = 'Gerente' AND v_cargo_atual <> 'Gerente' AND p_ator_admin <> 1 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Somente administradores podem promover alguém a gerente.';
+    END IF;
 
-    UPDATE USUARIOS SET NOME = TRIM(p_nome), CARGO = p_cargo, NIVEL = p_nivel, ATIVO = p_ativo WHERE ID = p_id;
+    SET v_nivel = IF(p_nivel_acesso = 3, 'ADMIN', 'FUNCIONARIO');
+    UPDATE USUARIOS
+       SET NOME = TRIM(p_nome), CARGO = p_cargo, NIVEL = v_nivel, NIVEL_ACESSO = p_nivel_acesso, ATIVO = p_ativo
+     WHERE ID = p_id;
 END//
 
 -- Remove o funcionário; se ele tem histórico, apenas desativa o acesso. Devolve EXCLUIDO ou INATIVADO.

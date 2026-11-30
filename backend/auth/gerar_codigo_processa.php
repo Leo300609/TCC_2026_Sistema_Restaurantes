@@ -28,10 +28,12 @@ if (!is_string($token) || empty($_SESSION['csrf_token']) || !hash_equals($_SESSI
 }
 
 // Só administrador ou gerente convida funcionários
-$nivelUsuario = $_SESSION['usuario_nivel'] ?? 'FUNCIONARIO';
-$cargoUsuario = $_SESSION['usuario_cargo'] ?? 'FUNCIONARIO';
-$souAdmin = $nivelUsuario === 'ADMIN';
-if (!$souAdmin && $cargoUsuario !== 'Gerente') {
+if (!atualizar_sessao_usuario()) {
+    responder(401, ['sucesso' => false, 'mensagem' => 'Sua conta está inativa. Faça login novamente.']);
+}
+$permissoes = permissoes_da_sessao();
+$souAdmin = $permissoes['admin'];
+if (!$permissoes['gestao']) {
     responder(403, ['sucesso' => false, 'mensagem' => 'Apenas administradores e gerentes podem convidar funcionários.']);
 }
 

@@ -12,10 +12,15 @@ if (!isset($_SESSION['usuario_id'])) {
     exit;
 }
 
-$cargo = $_SESSION['usuario_cargo'] ?? 'FUNCIONARIO';
-$nivel = $_SESSION['usuario_nivel'] ?? 'FUNCIONARIO';
-$verFinanceiro = ($nivel === 'ADMIN' || $cargo === 'Gerente');
-$verEstoque = ($nivel === 'ADMIN' || $cargo === 'Gerente' || $cargo === 'Cozinheiro');
+require_once __DIR__ . '/../lib/permissoes.php';
+if (!atualizar_sessao_usuario()) {
+    http_response_code(401);
+    echo json_encode(['erro' => 'Não autorizado']);
+    exit;
+}
+$permissoes = permissoes_da_sessao();
+$verFinanceiro = $permissoes['financeiro'];
+$verEstoque = $permissoes['estoque'];
 
 try {
     // 2. Conexão com o Banco (Sobe 1 nível para a pasta backend)

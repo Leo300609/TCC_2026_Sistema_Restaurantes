@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/_partials/auth.php';
+exigir_permissao($verCardapio);
 require_once __DIR__ . '/../../backend/lib/bd.php';
 require_once __DIR__ . '/../../backend/lib/web.php';
 require_once __DIR__ . '/../../backend/modulos/categorias.php';
