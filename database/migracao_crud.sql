@@ -62,6 +62,15 @@ SET TIPO = 'INSUMO'
 WHERE @xtec_coluna_nova = 1
   AND NOME IN ('Ingredientes', 'Embalagens', 'Limpeza');
 
+-- --------------------------------------------------------------------------
+-- 2b. NÍVEL DE ACESSO DOS FUNCIONÁRIOS (1 = apenas pedidos, 2 = operacional
+--     conforme o cargo, 3 = acesso total/administrador)
+-- --------------------------------------------------------------------------
+CALL xtec_add_coluna('USUARIOS', 'NIVEL_ACESSO', 'TINYINT NOT NULL DEFAULT 1 AFTER CARGO');
+-- Gerentes que já existiam continuam com acesso de gestão.
+UPDATE USUARIOS SET NIVEL_ACESSO = 2 WHERE @xtec_coluna_nova = 1 AND CARGO = 'Gerente';
+UPDATE USUARIOS SET NIVEL_ACESSO = 3 WHERE NIVEL = 'ADMIN';
+
 DROP PROCEDURE IF EXISTS xtec_add_coluna;
 
 -- --------------------------------------------------------------------------

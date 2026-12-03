@@ -3,10 +3,7 @@ require __DIR__ . '/_partials/auth.php';
 require_once __DIR__ . '/../../backend/lib/bd.php';
 require_once __DIR__ . '/../../backend/lib/web.php';
 
-if (!$verFinanceiro) {
-    header('Location: dashboard.php');
-    exit;
-}
+exigir_permissao($verFinanceiro);
 
 // ---------- ações (POST) ----------
 tratar_post(function () {

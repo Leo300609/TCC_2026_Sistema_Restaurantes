@@ -178,8 +178,8 @@ require __DIR__ . '/_partials/auth.php';
             <div class="grupo-input">
               <label for="nivel-acesso">Nível de acesso no sistema</label>
               <select id="nivel-acesso" class="input-dash">
-                <option value="1">Nível 1 (Apenas Pedidos)</option>
-                <option value="2">Nível 2 (Caixa e Cozinha)</option>
+                <option value="1">Nível 1 (Apenas pedidos)</option>
+                <option value="2">Nível 2 (Operacional, conforme o cargo)</option>
                 <?php if ($nivel === 'ADMIN'): ?>
                   <option value="3">Nível 3 (Acesso Total / Gerencial)</option>
                 <?php endif; ?>

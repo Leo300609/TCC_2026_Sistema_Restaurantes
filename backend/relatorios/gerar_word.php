@@ -2,7 +2,8 @@
 session_start();
 
 // 1. Segurança
-if (!isset($_SESSION['usuario_id']) || ($_SESSION['usuario_nivel'] !== 'ADMIN' && $_SESSION['usuario_cargo'] !== 'Gerente')) {
+require_once __DIR__ . '/../lib/permissoes.php';
+if (!isset($_SESSION['usuario_id']) || !atualizar_sessao_usuario() || !permissoes_da_sessao()['financeiro']) {
     die("Acesso negado.");
 }
 

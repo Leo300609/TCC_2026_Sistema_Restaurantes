@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/_partials/auth.php';
+exigir_permissao($verEmpresa);
 require_once __DIR__ . '/../../backend/lib/bd.php';
 require_once __DIR__ . '/../../backend/lib/web.php';
 
@@ -40,8 +41,8 @@ tratar_post(function () use ($podeEditar, $souAdmin, $meuId, $diasSemana) {
             throw new ErroNegocio('Funcionário não encontrado.');
         }
         // quem não é admin não envia o nível (campo desabilitado): mantém o atual
-        $nivelNovo = $souAdmin && in_array(entrada('nivel'), ['ADMIN', 'FUNCIONARIO'], true) ? entrada('nivel') : $atual['nivel'];
-        chamar('sp_equipe_atualizar', [$id, entrada('nome'), entrada('cargo'), $nivelNovo, entrada('ativo'), $meuId, $souAdmin ? 1 : 0]);
+        $acessoNovo = $souAdmin && isset(NIVEIS_ACESSO[entrada_int('nivel_acesso')]) ? entrada_int('nivel_acesso') : (int) $atual['nivel_acesso'];
+        chamar('sp_equipe_atualizar', [$id, entrada('nome'), entrada('cargo'), $acessoNovo, entrada('ativo'), $meuId, $souAdmin ? 1 : 0]);
         return ['Funcionário atualizado.', url(['membro' => null])];
     }
 
@@ -118,9 +119,10 @@ include __DIR__ . '/_partials/topo.php';
                 </div>
                 <div class="grupo-input">
                   <label for="m-nivel">Nível de acesso</label>
-                  <select id="m-nivel" name="nivel" class="input-dash"<?= $souAdmin ? '' : ' disabled' ?>>
-                    <option value="FUNCIONARIO"<?= $membro['nivel'] === 'FUNCIONARIO' ? ' selected' : '' ?>>Funcionário</option>
-                    <option value="ADMIN"<?= $membro['nivel'] === 'ADMIN' ? ' selected' : '' ?>>Administrador</option>
+                  <select id="m-nivel" name="nivel_acesso" class="input-dash"<?= $souAdmin ? '' : ' disabled' ?>>
+                    <?php foreach (NIVEIS_ACESSO as $n => $rotuloNivel): ?>
+                      <option value="<?= $n ?>"<?= (int) $membro['nivel_acesso'] === $n ? ' selected' : '' ?>><?= e($rotuloNivel) ?></option>
+                    <?php endforeach; ?>
                   </select>
                 </div>
                 <div class="grupo-input largo">
@@ -250,7 +252,7 @@ include __DIR__ . '/_partials/topo.php';
               ?>
                 <li class="membro<?= $inativo ? ' membro-inativo' : '' ?>">
                   <span class="avatar" aria-hidden="true"><?= e(mb_strtoupper(mb_substr($m['nome'], 0, 1))) ?></span>
-                  <span class="celula-dupla"><strong><?= e($m['nome']) ?></strong><small><?= e($rotuloCargo) ?><?= $eu ? ' · você' : '' ?></small></span>
+                  <span class="celula-dupla"><strong><?= e($m['nome']) ?></strong><small><?= e($rotuloCargo) ?> · Nível <?= (int) $m['nivel_acesso'] ?><?= $eu ? ' · você' : '' ?></small></span>
                   <span class="membro-lado">
                     <?php if ($inativo): ?>
                       <span class="presenca">Inativo</span>

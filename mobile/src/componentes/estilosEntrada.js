@@ -1,0 +1,53 @@
+// Estilos compartilhados pelas telas de login e cadastro
+import { StyleSheet } from 'react-native';
+import { cores, espaco, raio } from '../tema';
+
+export const estilos = StyleSheet.create({
+  tela: { flex: 1, backgroundColor: cores.fundo, overflow: 'hidden' },
+  bola1: { position: 'absolute', width: 320, height: 320, borderRadius: 160, backgroundColor: 'rgba(250,68,68,0.16)', top: -140, right: -120 },
+  bola2: { position: 'absolute', width: 280, height: 280, borderRadius: 140, backgroundColor: 'rgba(250,68,68,0.10)', bottom: -120, left: -120 },
+  conteudo: { flexGrow: 1, justifyContent: 'center', padding: espaco.xl, maxWidth: 480, width: '100%', alignSelf: 'center' },
+  servidor: { position: 'absolute', top: espaco.l, right: espaco.xl, flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6 },
+  servidorTexto: { color: cores.textoSuave, fontSize: 13 },
+  selo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    alignSelf: 'flex-start',
+    marginTop: espaco.xl,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(250,68,68,0.45)',
+    backgroundColor: 'rgba(250,68,68,0.14)',
+  },
+  seloPonto: { width: 7, height: 7, borderRadius: 4, backgroundColor: cores.primaria },
+  seloTexto: { color: '#ffd2d2', fontSize: 11, fontWeight: '700', letterSpacing: 1.4 },
+  titulo: { color: cores.texto, fontSize: 30, fontWeight: '800', letterSpacing: -0.8, marginTop: espaco.m, lineHeight: 36 },
+  descricao: { color: cores.textoSuave, fontSize: 15, marginTop: espaco.s, marginBottom: espaco.xl },
+  cartao: {
+    backgroundColor: 'rgba(18, 21, 28, 0.92)',
+    borderColor: cores.borda,
+    borderWidth: 1,
+    borderRadius: 24,
+    padding: espaco.xl,
+  },
+  cartaoTitulo: { color: cores.texto, fontSize: 20, fontWeight: '700', marginBottom: espaco.l },
+  alerta: {
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
+    backgroundColor: cores.primariaFundo,
+    borderColor: 'rgba(250,68,68,0.45)',
+    borderWidth: 1,
+    borderRadius: raio.m,
+    padding: espaco.m,
+    marginBottom: espaco.m,
+  },
+  alertaTexto: { color: '#ffd2d2', fontSize: 13, flex: 1 },
+  olho: { position: 'absolute', right: 14, top: 38 },
+  link: { color: cores.textoSuave, fontSize: 13, textAlign: 'center', marginTop: espaco.l },
+  linkForte: { color: cores.primaria, fontWeight: '700' },
+  nota: { color: cores.textoApagado, fontSize: 12, textAlign: 'center', marginTop: espaco.l },
+});
