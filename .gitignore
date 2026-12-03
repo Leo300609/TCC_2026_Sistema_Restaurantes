@@ -1,0 +1,2 @@
+# Chave secreta dos tokens do app (gerada sozinha no primeiro login pelo app)
+backend/config/app_segredo.php

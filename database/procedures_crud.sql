@@ -25,6 +25,10 @@
 --   toda em uma transação única.
 -- ==========================================================================
 
+-- Garante que textos fixos das procedures usem a mesma collation das tabelas
+-- (evita o erro "Illegal mix of collations" em comparações como IN ('CRITICO', ...)).
+SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
+
 USE tcc;
 
 DELIMITER //
