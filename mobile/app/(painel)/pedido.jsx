@@ -107,7 +107,7 @@ export default function FormPedido() {
         },
       });
       avisar(r.mensagem);
-      router.back();
+      router.canGoBack() ? router.back() : router.replace('/pedidos');
     } catch (e) {
       avisarErro(e);
     } finally {
